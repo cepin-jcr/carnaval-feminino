@@ -19,8 +19,8 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Outfit:wght@400;500;600;700;800&display=swap" rel="stylesheet">
 
-  <!-- Leaflet Map CSS -->
-  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin="" />
+  <!-- MapLibre GL JS CSS -->
+  <link href="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.css" rel="stylesheet" />
 
   <!-- Tailwind CSS Play CDN -->
   <script src="https://cdn.tailwindcss.com"></script>
@@ -94,6 +94,22 @@
 
   <!-- Global Custom CSS -->
   <link rel="stylesheet" href="assets/css/global.css">
+
+  <style>
+    #map-container {
+      height: 540px;
+      min-height: 440px;
+      width: 100%;
+      z-index: 1;
+      border-radius: calc(var(--radius) - 4px);
+      overflow: hidden;
+    }
+    @media (min-width: 768px) {
+      #map-container {
+        height: 620px;
+      }
+    }
+  </style>
 </head>
 <body class="min-h-screen bg-background text-foreground transition-all duration-300">
 
@@ -135,53 +151,206 @@
 
   <!-- Main Content Container -->
   <div class="container mx-auto px-4 py-12">
-    
-    <!-- Search and Filters Card -->
-    <div class="mb-8 bg-gradient-card rounded-xl border border-border/50 text-card-foreground shadow-sm">
-      <div class="p-4 sm:p-6">
-        <div class="flex flex-col md:flex-row gap-4">
-          <!-- Campo de busca por nome, cidade ou vertente feminista -->
-          <div class="flex-1 relative">
-            <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="absolute left-3 top-1/2 transform -translate-y-1/2 text-muted-foreground w-4 h-4"><circle cx="11" cy="11" r="8"></circle><line x1="21" y1="21" x2="16.65" y2="16.65"></line></svg>
-            <input
-              id="search-input"
-              type="text"
-              placeholder="Buscar por nome, cidade ou vertente feminista..."
-              class="bg-background flex h-9 w-full rounded-md border border-input px-3 py-1 text-sm shadow-sm transition-colors placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-50 pl-10 text-foreground"
-            />
+
+    <!-- Map Section -->
+    <section id="map-section" class="mb-12 pt-2">
+      <div class="text-center mb-6">
+        <h2 class="text-3xl md:text-4xl font-extrabold gradient-text mb-2">
+          Mapa dos Blocos Feministas
+        </h2>
+        <p class="text-sm md:text-base text-muted-foreground max-w-2xl mx-auto">
+          Explore blocos e eventos pelo Brasil em relevo, satélite, modo 3D e Street View 360°
+        </p>
+      </div>
+
+      <!-- Barra Superior de Filtros (Estilo Mapeamento Cultural) -->
+      <div class="bg-card border border-border rounded-2xl p-4 md:p-5 shadow-soft mb-6 flex flex-col gap-4">
+        
+        <!-- Linha 1: Info + Busca Rápida + Seletor de Estado -->
+        <div class="flex flex-col lg:flex-row items-stretch lg:items-center justify-between gap-4">
+          
+          <!-- Info Geográfica -->
+          <div class="flex items-center gap-3">
+            <div class="w-10 h-10 rounded-xl bg-primary/10 flex items-center justify-center text-primary shrink-0">
+              <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 10c0 6-8 12-8 12s-8-6-8-12a8 8 0 0 1 16 0Z"/><circle cx="12" cy="10" r="3"/></svg>
+            </div>
+            <div>
+              <h3 class="text-sm font-bold text-foreground">Filtros Geográficos e Temáticos</h3>
+              <p class="text-xs text-muted-foreground" id="state-map-info">Mostrando blocos de todos os estados do Brasil</p>
+            </div>
           </div>
-          <!-- Dropdown para filtrar por estado -->
-          <div class="flex items-center gap-2">
-            <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="w-4 h-4 text-muted-foreground"><polygon points="22 3 2 3 10 12.46 10 19 14 21 14 12.46 22 3"></polygon></svg>
-            <select
-              id="state-filter"
-              class="px-3 py-1.5 border border-input rounded-md bg-background text-sm text-foreground focus:outline-none focus:ring-1 focus:ring-primary h-9"
+
+          <!-- Controles de Busca e Estado -->
+          <div class="flex flex-col sm:flex-row items-stretch sm:items-center gap-3 w-full lg:w-auto">
+
+            <!-- Busca Rápida no Mapa -->
+            <div class="relative w-full sm:w-72">
+              <svg xmlns="http://www.w3.org/2000/svg" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="absolute left-3.5 top-1/2 -translate-y-1/2 text-muted-foreground pointer-events-none"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+              <input
+                id="search-input"
+                type="text"
+                placeholder="Buscar nome, cidade ou vertente..."
+                class="w-full pl-9 pr-8 py-2.5 bg-background border border-input rounded-xl text-xs sm:text-sm text-foreground focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary shadow-sm transition-all"
+              />
+              <button
+                type="button"
+                id="btn-clear-search"
+                onclick="limparBuscaMapa()"
+                class="hidden absolute right-2.5 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground p-0.5 cursor-pointer"
+                aria-label="Limpar busca"
+              >
+                <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+              </button>
+            </div>
+
+            <!-- Dropdown de Estado (UF) -->
+            <div class="relative w-full sm:w-56">
+              <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="absolute left-3.5 top-1/2 -translate-y-1/2 text-primary pointer-events-none"><polygon points="22 3 2 3 10 12.46 10 19 14 21 14 12.46 22 3"></polygon></svg>
+              <select
+                id="state-filter"
+                class="w-full pl-9 pr-8 py-2.5 bg-background border border-input rounded-xl text-xs sm:text-sm font-medium text-foreground focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary shadow-sm transition-all cursor-pointer"
+              >
+                <option value="all">Todos os Estados</option>
+              </select>
+            </div>
+          </div>
+        </div>
+
+        <!-- Linha 2: Toggles de Camadas (Blocos / Eventos) + Contador Animado -->
+        <div class="pt-3 border-t border-border/50 flex flex-wrap items-center justify-between gap-3">
+          <div class="flex flex-wrap items-center gap-2">
+            <span class="text-xs font-semibold text-muted-foreground mr-1">Exibir no mapa:</span>
+
+            <!-- Botão Toggle Blocos -->
+            <button
+              type="button"
+              id="toggleFilterBlocos"
+              onclick="toggleTipoEntidade('bloco')"
+              class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold border transition-all cursor-pointer bg-primary/10 text-primary border-primary/30 shadow-sm"
             >
-              <option value="all">Todos os Estados</option>
-            </select>
+              <span class="w-2.5 h-2.5 rounded-full bg-primary inline-block"></span>
+              <span>Blocos</span>
+              <span id="badgeCountBlocos" class="ml-1 text-[10px] px-1.5 py-0.5 rounded-full bg-primary/20 text-primary font-bold">0</span>
+            </button>
+
+            <!-- Botão Toggle Eventos -->
+            <button
+              type="button"
+              id="toggleFilterEventos"
+              onclick="toggleTipoEntidade('evento')"
+              class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold border transition-all cursor-pointer bg-amber-500/10 text-amber-600 dark:text-amber-400 border-amber-500/30 shadow-sm"
+            >
+              <span class="w-2.5 h-2.5 rounded-full bg-amber-500 inline-block"></span>
+              <span>Eventos</span>
+              <span id="badgeCountEventos" class="ml-1 text-[10px] px-1.5 py-0.5 rounded-full bg-amber-500/20 text-amber-600 dark:text-amber-400 font-bold">0</span>
+            </button>
+          </div>
+
+          <div class="text-xs text-muted-foreground flex items-center gap-2">
+            <span class="inline-block w-2 h-2 rounded-full bg-emerald-500 animate-pulse"></span>
+            <span id="map-count">Carregando mapa...</span>
           </div>
         </div>
       </div>
-    </div>
-
-    <!-- Map Section -->
-    <section id="map-section" class="mb-12 pt-4">
-      <h2 class="text-3xl font-extrabold text-center mb-6 gradient-text">
-        Mapa dos Blocos Feministas
-      </h2>
       
-      <!-- Interactive Leaflet map container -->
-      <div class="w-full px-0 md:px-4">
-        <div class="relative w-full h-[40vh] md:h-[60vh] rounded-xl overflow-hidden shadow-carnival z-0 border border-border">
-          <div id="map-container" class="w-full h-full"></div>
-          
-          <!-- Map Info Widget -->
-          <div class="absolute top-4 left-4 bg-card/90 backdrop-blur-sm rounded-lg p-2.5 md:p-4 shadow-soft z-[1000] border border-border max-w-[200px]">
-            <h3 class="font-bold text-primary text-sm md:text-base mb-1">Blocos Feministas</h3>
-            <p id="map-count" class="text-xs text-muted-foreground">
-              Carregando mapa...
-            </p>
+      <!-- Interactive MapLibre GL JS Container -->
+      <div class="relative bg-card rounded-2xl border border-border shadow-carnival overflow-hidden p-2">
+        <div id="map-container"></div>
+
+        <!-- Controles Flutuantes: Relevo/Satélite, 3D, Geolocalização e Street View -->
+        <div class="absolute top-4 left-4 z-10 flex flex-wrap items-center gap-2 max-w-[calc(100%-64px)]">
+          <div class="inline-flex rounded-xl bg-background/90 backdrop-blur-md border border-border p-1 shadow-md">
+            <button
+              type="button"
+              id="btnModoRelevo"
+              onclick="setEstiloMapa('relevo')"
+              class="px-3 py-1.5 rounded-lg text-xs font-semibold bg-primary text-primary-foreground transition-all cursor-pointer flex items-center gap-1.5"
+            >
+              <svg xmlns="http://www.w3.org/2000/svg" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m8 3 4 8 5-5 5 15H2L8 3z"/></svg>
+              <span>Relevo</span>
+            </button>
+            <button
+              type="button"
+              id="btnModoSatelite"
+              onclick="setEstiloMapa('satelite')"
+              class="px-3 py-1.5 rounded-lg text-xs font-semibold text-muted-foreground hover:text-foreground transition-all cursor-pointer flex items-center gap-1.5"
+            >
+              <svg xmlns="http://www.w3.org/2000/svg" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><line x1="2" y1="12" x2="22" y2="12"/><path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"/></svg>
+              <span>Satélite</span>
+            </button>
           </div>
+
+          <button
+            type="button"
+            id="btnToggle3D"
+            onclick="toggleModo3D()"
+            title="Ativar ou desativar relevo 3D"
+            class="px-3 py-2 rounded-xl bg-background/90 backdrop-blur-md border border-border text-xs font-bold text-foreground hover:border-primary shadow-md transition-all cursor-pointer flex items-center gap-1.5"
+          >
+            <svg xmlns="http://www.w3.org/2000/svg" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3 2 8l10 5 10-5-10-5Z"/><path d="m2 16 10 5 10-5"/><path d="m2 12 10 5 10-5"/></svg>
+            <span id="btnToggle3DLabel">3D: OFF</span>
+          </button>
+
+          <button
+            type="button"
+            id="btnPertoDeMim"
+            onclick="irParaMinhaLocalizacao()"
+            title="Centralizar na minha localização"
+            class="px-3 py-2 rounded-xl bg-background/90 backdrop-blur-md border border-border text-xs font-semibold text-foreground hover:border-primary shadow-md transition-all cursor-pointer flex items-center gap-1.5"
+          >
+            <svg xmlns="http://www.w3.org/2000/svg" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="text-primary"><circle cx="12" cy="12" r="3"/><path d="M12 2v3"/><path d="M12 19v3"/><path d="M2 12h3"/><path d="M19 12h3"/></svg>
+            <span class="hidden sm:inline">Perto de mim</span>
+          </button>
+
+          <button
+            type="button"
+            id="btnStreetView"
+            onclick="toggleModoStreetView()"
+            title="Clique e selecione qualquer rua no mapa para explorar em 360° (Google Street View)"
+            class="px-3 py-2 rounded-xl bg-background/90 backdrop-blur-md border border-border text-xs font-semibold text-foreground hover:border-amber-500 shadow-md transition-all cursor-pointer flex items-center gap-1.5"
+          >
+            <svg id="iconStreetView" xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="currentColor" class="text-amber-500 shrink-0"><circle cx="12" cy="5" r="3"/><path d="M9 10.5C9 9.67 9.67 9 10.5 9h3c.83 0 1.5.67 1.5 1.5V15h-1.25v6h-3.5v-6H9v-4.5Z"/></svg>
+            <span class="hidden sm:inline" id="btnStreetViewLabel">Street View</span>
+          </button>
+        </div>
+
+        <!-- Aviso Flutuante do Modo Street View (Pessoinha) -->
+        <div id="streetViewBanner" class="hidden absolute top-16 left-4 z-20 max-w-[calc(100%-32px)] bg-amber-500 text-white rounded-xl px-3.5 py-2 text-xs font-semibold shadow-lg flex items-center gap-2.5">
+          <svg xmlns="http://www.w3.org/2000/svg" width="15" height="15" viewBox="0 0 24 24" fill="currentColor" class="shrink-0"><circle cx="12" cy="5" r="3"/><path d="M9 10.5C9 9.67 9.67 9 10.5 9h3c.83 0 1.5.67 1.5 1.5V15h-1.25v6h-3.5v-6H9v-4.5Z"/></svg>
+          <span>Clique em qualquer rua do mapa para ver em 360°</span>
+          <button type="button" onclick="toggleModoStreetView(false)" class="ml-1 px-2 py-0.5 rounded-md bg-black/20 hover:bg-black/30 text-[11px] font-bold transition-colors cursor-pointer">Sair</button>
+        </div>
+
+        <!-- Legenda Visual Flutuante -->
+        <div class="absolute bottom-3 left-3 z-10 bg-background/90 backdrop-blur-md border border-border rounded-xl px-3 py-1.5 text-xs shadow-md hidden sm:flex items-center gap-3">
+          <span class="flex items-center gap-1.5 text-foreground font-medium">
+            <span class="w-2.5 h-2.5 rounded-full bg-[#e52b9b] inline-block"></span> Blocos
+          </span>
+          <span class="flex items-center gap-1.5 text-foreground font-medium">
+            <span class="w-2.5 h-2.5 rounded-full bg-[#f59e0b] inline-block"></span> Eventos
+          </span>
+          <span class="flex items-center gap-1.5 text-foreground font-medium">
+            <span class="w-2.5 h-2.5 rounded-full bg-[#9333ea] inline-block"></span> Selecionado
+          </span>
+        </div>
+      </div>
+
+      <!-- Modal Street View Embutido (ativado automaticamente caso GOOGLE_EMBED_KEY seja preenchida) -->
+      <div id="streetViewModal" class="hidden fixed inset-0 z-[120] bg-black/75 backdrop-blur-sm flex items-center justify-center p-3 sm:p-6" onclick="if (event.target === this) fecharModalStreetView()">
+        <div class="w-full max-w-5xl h-[80vh] bg-card border border-border rounded-2xl overflow-hidden shadow-2xl flex flex-col">
+          <div class="flex items-center justify-between px-4 py-3 border-b border-border bg-background">
+            <div class="flex items-center gap-2 text-sm font-bold text-foreground">
+              <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="currentColor" class="text-amber-500"><circle cx="12" cy="5" r="3"/><path d="M9 10.5C9 9.67 9.67 9 10.5 9h3c.83 0 1.5.67 1.5 1.5V15h-1.25v6h-3.5v-6H9v-4.5Z"/></svg>
+              <span>Google Street View (360°)</span>
+            </div>
+            <div class="flex items-center gap-2">
+              <a id="streetViewExternalLink" href="#" target="_blank" rel="noopener noreferrer" class="px-3 py-1.5 rounded-lg bg-muted hover:bg-muted/80 text-xs font-semibold text-foreground transition-colors">Abrir no Google Maps</a>
+              <button type="button" onclick="fecharModalStreetView()" class="p-1.5 rounded-lg hover:bg-muted text-muted-foreground hover:text-foreground transition-colors cursor-pointer" aria-label="Fechar Street View">
+                <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+              </button>
+            </div>
+          </div>
+          <iframe id="streetViewIframe" class="w-full flex-1 border-0" allowfullscreen loading="lazy" referrerpolicy="no-referrer-when-downgrade"></iframe>
         </div>
       </div>
     </section>
@@ -204,7 +373,6 @@
 
       <!-- No blocks found template -->
       <div id="no-blocks-found" class="hidden text-center py-16 rounded-xl border border-dashed border-border bg-card/30">
-        <div class="text-5xl mb-4"></div>
         <h3 class="text-xl font-bold mb-2">Nenhum bloco encontrado</h3>
         <p class="text-muted-foreground max-w-sm mx-auto">
           Tente ajustar seus termos de busca ou filtros para encontrar outros blocos.
@@ -219,107 +387,698 @@
   <!-- Shared JS Library -->
   <script src="assets/js/db.js"></script>
 
-  <!-- Leaflet Map JS -->
-  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin=""></script>
+  <!-- MapLibre GL JS Library -->
+  <script src="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.js"></script>
 
   <!-- Map and page logic -->
   <script>
+    // Opcional: caso queira abrir o Street View embutido dentro do site no futuro, cole aqui uma chave da Google Maps Embed API
+    const GOOGLE_EMBED_KEY = '';
+
+    const ESTADOS_NOMES = {
+      AC: 'Acre', AL: 'Alagoas', AP: 'Amapá', AM: 'Amazonas', BA: 'Bahia',
+      CE: 'Ceará', DF: 'Distrito Federal', ES: 'Espírito Santo', GO: 'Goiás',
+      MA: 'Maranhão', MT: 'Mato Grosso', MS: 'Mato Grosso do Sul', MG: 'Minas Gerais',
+      PA: 'Pará', PB: 'Paraíba', PR: 'Paraná', PE: 'Pernambuco', PI: 'Piauí',
+      RJ: 'Rio de Janeiro', RN: 'Rio Grande do Norte', RS: 'Rio Grande do Sul',
+      RO: 'Rondônia', RR: 'Roraima', SC: 'Santa Catarina', SP: 'São Paulo',
+      SE: 'Sergipe', TO: 'Tocantins'
+    };
+
+    const IBGE_UF_CODES = {
+      RO: '11', AC: '12', AM: '13', RR: '14', PA: '15', AP: '16', TO: '17',
+      MA: '21', PI: '22', CE: '23', RN: '24', PB: '25', PE: '26', AL: '27', SE: '28', BA: '29',
+      MG: '31', ES: '32', RJ: '33', SP: '35',
+      PR: '41', SC: '42', RS: '43',
+      MS: '50', MT: '51', GO: '52', DF: '53'
+    };
+
     let map = null;
-    let markers = {};
+    let mapReady = false;
     let blocksData = [];
+    let eventsData = [];
     let activeSelectedId = null;
+
+    let filterShowBlocos = true;
+    let filterShowEventos = true;
+    let modo3DAtivo = false;
+    let modoStreetViewAtivo = false;
+    let activePopup = null;
+    let userLocationMarker = null;
+    let pegmanMarker = null;
+    const malhaEstadoCache = {};
+
+    const escapeHtml = (str) => String(str ?? '').replace(/[&<>"']/g, c => ({
+      '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+    }[c]));
+
+    const normalizeStr = (text) => {
+      if (!text) return '';
+      return text.toString().normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().trim();
+    };
 
     function scrollToSection(id) {
       document.getElementById(id)?.scrollIntoView({ behavior: 'smooth' });
     }
 
-    // Initialize Leaflet Map
-    function initMap() {
-      // Create map centered in Brazil
-      map = L.map('map-container', { attributionControl: false }).setView([-14.235, -51.9253], 4);
-
-      // Add OpenStreetMap tile layer
-      L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
-        maxZoom: 19
-      }).addTo(map);
-
-      // Refresh markers when database is loaded
-      renderMarkers();
+    function renderBotaoStreetView(lat, lng) {
+      const svLat = Number(lat).toFixed(6);
+      const svLng = Number(lng).toFixed(6);
+      const svUrl = `https://www.google.com/maps/@?api=1&map_action=pano&viewpoint=${svLat},${svLng}`;
+      return `
+        <a href="${svUrl}" target="_blank" rel="noopener noreferrer" onclick="event.preventDefault(); abrirStreetView(${svLat}, ${svLng});" class="mt-1.5 w-full py-1.5 bg-amber-500/10 hover:bg-amber-500 text-amber-700 hover:text-white dark:text-amber-400 font-semibold text-[11px] rounded-lg transition-all text-center flex items-center justify-center gap-1.5">
+          <svg xmlns="http://www.w3.org/2000/svg" width="12" height="12" viewBox="0 0 24 24" fill="currentColor"><circle cx="12" cy="5" r="3"/><path d="M9 10.5C9 9.67 9.67 9 10.5 9h3c.83 0 1.5.67 1.5 1.5V15h-1.25v6h-3.5v-6H9v-4.5Z"/></svg>
+          <span>Ver na rua (Street View)</span>
+        </a>
+      `;
     }
 
-    // Render Leaflet Map Markers
-    function renderMarkers() {
-      if (!map) return;
+    // Initialize MapLibre GL JS Map (OpenFreeMap Liberty + AWS Hillshade/3D + Esri Satélite)
+    function initMap() {
+      if (map) return;
 
-      // Clear existing markers
-      Object.values(markers).forEach(marker => map.removeLayer(marker));
-      markers = {};
+      const isMobile = window.innerWidth < 768;
 
-      const searchTerm = document.getElementById('search-input').value.toLowerCase();
+      map = new maplibregl.Map({
+        container: 'map-container',
+        style: 'https://tiles.openfreemap.org/styles/liberty',
+        center: [-51.9253, -14.235], // [lng, lat] - Brasil
+        zoom: isMobile ? 3.2 : 3.8,
+        pitch: 0,
+        bearing: 0,
+        maxPitch: 70,
+        attributionControl: false
+      });
+
+      map.addControl(new maplibregl.NavigationControl({ visualizePitch: true }), 'top-right');
+      map.addControl(new maplibregl.AttributionControl({
+        compact: true,
+        customAttribution: 'Relevo: AWS Open Data | Satélite: Esri'
+      }), 'bottom-right');
+
+      map.on('load', () => {
+        const styleLayers = map.getStyle().layers || [];
+        const findLayerId = (pred) => (styleLayers.find(pred) || {}).id;
+
+        const beforeWaterId = findLayerId(l => l.id === 'waterway_tunnel' || l.id === 'water') || findLayerId(l => l.type === 'symbol');
+        const beforeLabelsId = findLayerId(l => l.id === 'boundary_3' || l.id === 'waterway_line_label') || findLayerId(l => l.type === 'symbol');
+
+        // 1. Fonte DEM para relevo sombreado (Hillshade) - AWS Terrarium
+        map.addSource('aws-hillshade-dem', {
+          type: 'raster-dem',
+          tiles: ['https://s3.amazonaws.com/elevation-tiles-prod/terrarium/{z}/{x}/{y}.png'],
+          encoding: 'terrarium',
+          tileSize: 256,
+          maxzoom: 15
+        });
+
+        // 2. Fonte DEM separada para terreno 3D real
+        map.addSource('aws-terrain-dem', {
+          type: 'raster-dem',
+          tiles: ['https://s3.amazonaws.com/elevation-tiles-prod/terrarium/{z}/{x}/{y}.png'],
+          encoding: 'terrarium',
+          tileSize: 256,
+          maxzoom: 15
+        });
+
+        // 3. Camada de Relevo Sombreado
+        map.addLayer({
+          id: 'relevo-hillshade',
+          type: 'hillshade',
+          source: 'aws-hillshade-dem',
+          paint: {
+            'hillshade-exaggeration': 0.55,
+            'hillshade-shadow-color': '#3f352c',
+            'hillshade-highlight-color': '#fffaf0',
+            'hillshade-accent-color': '#5c4d3c'
+          }
+        }, beforeWaterId);
+
+        // 4. Camada de Satélite (Esri World Imagery) abaixo das divisas e rótulos vetoriais
+        map.addSource('esri-satelite', {
+          type: 'raster',
+          tiles: ['https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}'],
+          tileSize: 256,
+          maxzoom: 18
+        });
+
+        map.addLayer({
+          id: 'camada-satelite',
+          type: 'raster',
+          source: 'esri-satelite',
+          layout: { visibility: 'none' }
+        }, beforeLabelsId);
+
+        // 5. Camada de Contorno do Estado Selecionado (IBGE)
+        map.addSource('estado-contorno', {
+          type: 'geojson',
+          data: { type: 'FeatureCollection', features: [] }
+        });
+
+        map.addLayer({
+          id: 'estado-fill',
+          type: 'fill',
+          source: 'estado-contorno',
+          paint: {
+            'fill-color': '#e52b9b',
+            'fill-opacity': 0.10
+          }
+        }, beforeLabelsId);
+
+        map.addLayer({
+          id: 'estado-line',
+          type: 'line',
+          source: 'estado-contorno',
+          paint: {
+            'line-color': '#e52b9b',
+            'line-width': 2.5,
+            'line-dasharray': [2, 1.2]
+          }
+        }, beforeLabelsId);
+
+        // 6. Fonte GeoJSON dos Pontos (agrupamento por endereço/coordenada exata)
+        map.addSource('pontos-carnaval', {
+          type: 'geojson',
+          data: { type: 'FeatureCollection', features: [] },
+          cluster: false
+        });
+
+        // Anel externo sutil para ponto selecionado
+        map.addLayer({
+          id: 'unclustered-point-highlight',
+          type: 'circle',
+          source: 'pontos-carnaval',
+          filter: ['==', ['get', 'isTarget'], true],
+          paint: {
+            'circle-color': '#9333ea',
+            'circle-radius': 16,
+            'circle-opacity': 0.28
+          }
+        });
+
+        // Pontos individuais (Blocos e Eventos)
+        map.addLayer({
+          id: 'unclustered-point',
+          type: 'circle',
+          source: 'pontos-carnaval',
+          paint: {
+            'circle-color': [
+              'case',
+              ['boolean', ['get', 'isTarget'], false], '#9333ea',
+              ['match', ['get', 'iconType'],
+                'bloco', '#e52b9b',
+                'evento', '#f59e0b',
+                '#e52b9b'
+              ]
+            ],
+            'circle-radius': [
+              'case',
+              ['boolean', ['get', 'isTarget'], false], 10.5,
+              ['>', ['get', 'itemCount'], 1], 9.5,
+              7.5
+            ],
+            'circle-stroke-width': 2.2,
+            'circle-stroke-color': '#ffffff'
+          }
+        });
+
+        // Contador discreto quando há mais de 1 item exatamente na mesma coordenada
+        map.addLayer({
+          id: 'same-location-count',
+          type: 'symbol',
+          source: 'pontos-carnaval',
+          filter: ['>', ['get', 'itemCount'], 1],
+          layout: {
+            'text-field': ['to-string', ['get', 'itemCount']],
+            'text-size': 10,
+            'text-font': ['Noto Sans Bold'],
+            'text-allow-overlap': true
+          },
+          paint: {
+            'text-color': '#ffffff'
+          }
+        });
+
+        // Clique em ponto -> abre popup
+        map.on('click', 'unclustered-point', (e) => {
+          if (modoStreetViewAtivo) return;
+          const feature = e.features && e.features[0];
+          if (!feature) return;
+          const coords = feature.geometry.coordinates.slice();
+          const props = feature.properties || {};
+
+          while (Math.abs(e.lngLat.lng - coords[0]) > 180) {
+            coords[0] += e.lngLat.lng > coords[0] ? 360 : -360;
+          }
+
+          if (activePopup) activePopup.remove();
+          activePopup = new maplibregl.Popup({ offset: 14, maxWidth: '295px' })
+            .setLngLat(coords)
+            .setHTML(`<div class="max-h-[300px] overflow-y-auto pr-1">${props.htmlContent || ''}</div>`)
+            .addTo(map);
+
+          if (props.primaryBlockId) {
+            activeSelectedId = props.primaryBlockId;
+            highlightCard(props.primaryBlockId);
+          }
+        });
+
+        // Clique em qualquer rua do mapa no modo Street View (pessoinha)
+        map.on('click', (e) => {
+          if (!modoStreetViewAtivo) return;
+          const { lat, lng } = e.lngLat;
+
+          if (pegmanMarker) pegmanMarker.remove();
+          const el = document.createElement('div');
+          el.style.cssText = 'width:32px;height:32px;border-radius:9999px;background:#f59e0b;color:#ffffff;border:2.5px solid #ffffff;box-shadow:0 4px 12px rgba(0,0,0,0.28);display:flex;align-items:center;justify-content:center;';
+          el.innerHTML = '<svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="currentColor"><circle cx="12" cy="5" r="3"/><path d="M9 10.5C9 9.67 9.67 9 10.5 9h3c.83 0 1.5.67 1.5 1.5V15h-1.25v6h-3.5v-6H9v-4.5Z"/></svg>';
+          pegmanMarker = new maplibregl.Marker({ element: el })
+            .setLngLat([lng, lat])
+            .addTo(map);
+          setTimeout(() => {
+            if (pegmanMarker) {
+              pegmanMarker.remove();
+              pegmanMarker = null;
+            }
+          }, 3000);
+
+          toggleModoStreetView(false);
+          abrirStreetView(lat, lng);
+        });
+
+        map.on('mouseenter', 'unclustered-point', () => {
+          map.getCanvas().style.cursor = modoStreetViewAtivo ? 'crosshair' : 'pointer';
+        });
+        map.on('mouseleave', 'unclustered-point', () => {
+          map.getCanvas().style.cursor = modoStreetViewAtivo ? 'crosshair' : '';
+        });
+
+        mapReady = true;
+        renderMarkers(true);
+      });
+    }
+
+    // Controles do Modo Street View (Pessoinha 360°)
+    function abrirStreetView(lat, lng) {
+      const pLat = parseFloat(lat);
+      const pLng = parseFloat(lng);
+      if (isNaN(pLat) || isNaN(pLng)) return;
+
+      const externalUrl = `https://www.google.com/maps/@?api=1&map_action=pano&viewpoint=${pLat.toFixed(6)},${pLng.toFixed(6)}`;
+
+      if (GOOGLE_EMBED_KEY) {
+        const modal = document.getElementById('streetViewModal');
+        const iframe = document.getElementById('streetViewIframe');
+        const extLink = document.getElementById('streetViewExternalLink');
+        if (modal && iframe) {
+          iframe.src = `https://www.google.com/maps/embed/v1/streetview?key=${encodeURIComponent(GOOGLE_EMBED_KEY)}&location=${pLat.toFixed(6)},${pLng.toFixed(6)}`;
+          if (extLink) extLink.href = externalUrl;
+          modal.classList.remove('hidden');
+          return;
+        }
+      }
+
+      window.open(externalUrl, '_blank', 'noopener,noreferrer');
+    }
+
+    function fecharModalStreetView() {
+      const modal = document.getElementById('streetViewModal');
+      const iframe = document.getElementById('streetViewIframe');
+      if (modal) modal.classList.add('hidden');
+      if (iframe) iframe.src = '';
+    }
+
+    function toggleModoStreetView(forceState) {
+      modoStreetViewAtivo = typeof forceState === 'boolean' ? forceState : !modoStreetViewAtivo;
+      const btn = document.getElementById('btnStreetView');
+      const icon = document.getElementById('iconStreetView');
+      const banner = document.getElementById('streetViewBanner');
+
+      if (modoStreetViewAtivo) {
+        if (activePopup) activePopup.remove();
+        if (btn) {
+          btn.classList.remove('bg-background/90', 'text-foreground', 'border-border');
+          btn.classList.add('bg-amber-500', 'text-white', 'border-amber-600');
+        }
+        if (icon) {
+          icon.classList.remove('text-amber-500');
+          icon.classList.add('text-white');
+        }
+        if (banner) banner.classList.remove('hidden');
+        if (mapReady) map.getCanvas().style.cursor = 'crosshair';
+      } else {
+        if (btn) {
+          btn.classList.remove('bg-amber-500', 'text-white', 'border-amber-600');
+          btn.classList.add('bg-background/90', 'text-foreground', 'border-border');
+        }
+        if (icon) {
+          icon.classList.remove('text-white');
+          icon.classList.add('text-amber-500');
+        }
+        if (banner) banner.classList.add('hidden');
+        if (mapReady) map.getCanvas().style.cursor = '';
+      }
+    }
+
+    window.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape') {
+        if (modoStreetViewAtivo) toggleModoStreetView(false);
+        fecharModalStreetView();
+      }
+    });
+
+    // Controles de Estilo (Relevo / Satélite)
+    function setEstiloMapa(modo) {
+      const isSat = modo === 'satelite';
+      if (mapReady) {
+        if (map.getLayer('camada-satelite')) {
+          map.setLayoutProperty('camada-satelite', 'visibility', isSat ? 'visible' : 'none');
+        }
+        if (map.getLayer('relevo-hillshade')) {
+          map.setLayoutProperty('relevo-hillshade', 'visibility', isSat ? 'none' : 'visible');
+        }
+      }
+      const btnRel = document.getElementById('btnModoRelevo');
+      const btnSat = document.getElementById('btnModoSatelite');
+      if (btnRel && btnSat) {
+        btnRel.className = isSat
+          ? 'px-3 py-1.5 rounded-lg text-xs font-semibold text-muted-foreground hover:text-foreground transition-all cursor-pointer flex items-center gap-1.5'
+          : 'px-3 py-1.5 rounded-lg text-xs font-semibold bg-primary text-primary-foreground transition-all cursor-pointer flex items-center gap-1.5';
+        btnSat.className = isSat
+          ? 'px-3 py-1.5 rounded-lg text-xs font-semibold bg-primary text-primary-foreground transition-all cursor-pointer flex items-center gap-1.5'
+          : 'px-3 py-1.5 rounded-lg text-xs font-semibold text-muted-foreground hover:text-foreground transition-all cursor-pointer flex items-center gap-1.5';
+      }
+    }
+
+    // Controle de Terreno 3D
+    function toggleModo3D() {
+      if (!mapReady) return;
+      modo3DAtivo = !modo3DAtivo;
+      const btn = document.getElementById('btnToggle3D');
+      const label = document.getElementById('btnToggle3DLabel');
+
+      if (modo3DAtivo) {
+        map.setTerrain({ source: 'aws-terrain-dem', exaggeration: 1.5 });
+        map.easeTo({ pitch: 55, duration: 750 });
+        if (label) label.textContent = '3D: ON';
+        if (btn) {
+          btn.classList.remove('bg-background/90', 'text-foreground', 'border-border');
+          btn.classList.add('bg-primary', 'text-primary-foreground', 'border-primary');
+        }
+      } else {
+        map.setTerrain(null);
+        map.easeTo({ pitch: 0, bearing: 0, duration: 750 });
+        if (label) label.textContent = '3D: OFF';
+        if (btn) {
+          btn.classList.remove('bg-primary', 'text-primary-foreground', 'border-primary');
+          btn.classList.add('bg-background/90', 'text-foreground', 'border-border');
+        }
+      }
+    }
+
+    // Controle de Geolocalização (Perto de mim)
+    function irParaMinhaLocalizacao() {
+      if (!navigator.geolocation) {
+        showToast('Erro: Geolocalização não é suportada neste navegador.');
+        return;
+      }
+      const btn = document.getElementById('btnPertoDeMim');
+      if (btn) btn.classList.add('opacity-70');
+      navigator.geolocation.getCurrentPosition(
+        ({ coords }) => {
+          if (btn) btn.classList.remove('opacity-70');
+          const lngLat = [coords.longitude, coords.latitude];
+          if (userLocationMarker) userLocationMarker.remove();
+          const dot = document.createElement('div');
+          dot.style.cssText = 'width:16px;height:16px;border-radius:9999px;background:#2563eb;border:3px solid #ffffff;box-shadow:0 0 0 6px rgba(37,99,235,0.25);';
+          userLocationMarker = new maplibregl.Marker({ element: dot })
+            .setLngLat(lngLat)
+            .addTo(map);
+          map.flyTo({ center: lngLat, zoom: 12.5, duration: 1000 });
+          showToast('Localização encontrada no mapa!');
+        },
+        () => {
+          if (btn) btn.classList.remove('opacity-70');
+          showToast('Erro: Não foi possível obter sua localização. Verifique as permissões de GPS.');
+        },
+        { enableHighAccuracy: true, timeout: 8000 }
+      );
+    }
+
+    // Contorno Geográfico do Estado (IBGE)
+    async function destacarContornoEstado(uf) {
+      if (!mapReady) return;
+      const src = map.getSource('estado-contorno');
+      if (!src) return;
+      if (!uf || uf === 'all') {
+        src.setData({ type: 'FeatureCollection', features: [] });
+        return;
+      }
+      try {
+        const ibgeCode = IBGE_UF_CODES[uf] || uf;
+        if (!malhaEstadoCache[uf]) {
+          const res = await fetch(`https://servicodados.ibge.gov.br/api/v3/malhas/estados/${encodeURIComponent(ibgeCode)}?formato=application/vnd.geo+json`);
+          if (res.ok) malhaEstadoCache[uf] = await res.json();
+        }
+        if (malhaEstadoCache[uf] && document.getElementById('state-filter').value === uf) {
+          src.setData(malhaEstadoCache[uf]);
+        }
+      } catch (err) {
+        console.warn('Falha ao carregar contorno do estado (IBGE):', err);
+      }
+    }
+
+    // Toggle Blocos / Eventos no mapa
+    function toggleTipoEntidade(tipo) {
+      if (tipo === 'bloco') filterShowBlocos = !filterShowBlocos;
+      if (tipo === 'evento') filterShowEventos = !filterShowEventos;
+
+      const btnBl = document.getElementById('toggleFilterBlocos');
+      const btnEv = document.getElementById('toggleFilterEventos');
+
+      if (btnBl) {
+        btnBl.className = filterShowBlocos
+          ? 'inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold border transition-all cursor-pointer bg-primary/10 text-primary border-primary/30 shadow-sm'
+          : 'inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold border transition-all cursor-pointer bg-muted text-muted-foreground border-border hover:bg-muted/80 opacity-60';
+      }
+      if (btnEv) {
+        btnEv.className = filterShowEventos
+          ? 'inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold border transition-all cursor-pointer bg-amber-500/10 text-amber-600 dark:text-amber-400 border-amber-500/30 shadow-sm'
+          : 'inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold border transition-all cursor-pointer bg-muted text-muted-foreground border-border hover:bg-muted/80 opacity-60';
+      }
+
+      renderMarkers(false);
+    }
+
+    function limparBuscaMapa() {
+      const input = document.getElementById('search-input');
+      if (input) input.value = '';
+      document.getElementById('btn-clear-search')?.classList.add('hidden');
+      renderMarkers(true);
+      renderBlocks();
+    }
+
+    function getFilteredBlocks() {
+      const searchNorm = normalizeStr(document.getElementById('search-input').value);
       const stateFilter = document.getElementById('state-filter').value;
 
-      // Filter blocks
-      const filtered = blocksData.filter(block => {
-        const matchesSearch = (block.nome || '').toLowerCase().includes(searchTerm) ||
-                             (block.cidade || '').toLowerCase().includes(searchTerm) ||
-                             (block.vertenteFeminista || '').toLowerCase().includes(searchTerm);
+      return blocksData.filter(block => {
+        const matchesSearch = !searchNorm ||
+          normalizeStr(block.nome).includes(searchNorm) ||
+          normalizeStr(block.cidade).includes(searchNorm) ||
+          normalizeStr(block.estado).includes(searchNorm) ||
+          normalizeStr(block.vertenteFeminista).includes(searchNorm);
         const matchesState = stateFilter === 'all' || block.estado === stateFilter;
         return matchesSearch && matchesState;
       });
+    }
 
-      // Custom map pin icon
-      const customIcon = L.icon({
-        iconUrl: 'assets/images/map-pin-block.png',
-        iconSize: [32, 32],
-        iconAnchor: [16, 32],
-        popupAnchor: [0, -32]
+    function getFilteredEvents(filteredBlocks) {
+      const searchNorm = normalizeStr(document.getElementById('search-input').value);
+      const stateFilter = document.getElementById('state-filter').value;
+      const blockById = new Map(blocksData.map(b => [b.id, b]));
+
+      return eventsData.filter(ev => {
+        const block = blockById.get(ev.blocoId);
+        if (!block || !block.localLat || !block.localLng) return false;
+        const evState = ev.estado || block.estado;
+        const matchesState = stateFilter === 'all' || evState === stateFilter;
+        const matchesSearch = !searchNorm ||
+          normalizeStr(ev.nome).includes(searchNorm) ||
+          normalizeStr(ev.tipo).includes(searchNorm) ||
+          normalizeStr(ev.local).includes(searchNorm) ||
+          normalizeStr(ev.cidade || block.cidade).includes(searchNorm) ||
+          normalizeStr(block.nome).includes(searchNorm);
+        return matchesState && matchesSearch;
       });
+    }
 
-      let addedCount = 0;
-      const markersList = [];
-
-      filtered.forEach(block => {
-        if (!block.localLat || !block.localLng) return;
-
-        const marker = L.marker([block.localLat, block.localLng], { icon: customIcon }).addTo(map);
-        
-        // Popup layout matching React original
-        const popupContent = `
-          <div class="p-2.5 max-w-[220px]">
-            ${block.foto ? `<img src="${block.foto}" alt="${block.nome}" class="w-full h-20 object-cover rounded-md mb-2">` : `<div class="w-full h-20 bg-muted/20 flex items-center justify-center text-xs text-muted-foreground rounded-md mb-2">Sem foto</div>`}
-            <h3 class="font-extrabold text-sm mb-1 text-primary">${block.nome}</h3>
-            ${block.descricao ? `<p class="text-xs text-muted-foreground mb-2 line-clamp-2">${block.descricao}</p>` : ''}
-            <div class="space-y-0.5 text-xs">
-              <p><strong></strong> ${block.cidade || ''}, ${block.estado || ''}</p>
-              ${block.formacao ? `<p><strong></strong> ${block.formacao}</p>` : ''}
-              ${block.contato ? `<p class="text-ellipsis overflow-hidden whitespace-nowrap"><strong></strong> ${block.contato}</p>` : ''}
-            </div>
-            <div class="mt-2 pt-2 border-t border-border flex justify-center">
-              <a href="bloco.html?id=${block.id}" class="text-xs text-primary font-bold hover:underline">Ver perfil completo</a>
-            </div>
+    function buildBlockPopupHtml(block) {
+      const lat = parseFloat(block.localLat);
+      const lng = parseFloat(block.localLng);
+      return `
+        <div class="p-1">
+          ${block.foto ? `<img src="${escapeHtml(block.foto)}" alt="${escapeHtml(block.nome)}" class="w-full h-24 object-cover rounded-lg mb-2.5 border border-border/40" onerror="this.style.display='none'">` : ''}
+          <span class="text-[11px] font-semibold text-primary uppercase tracking-wider mb-1 block">Bloco Feminista</span>
+          <h4 class="font-bold text-foreground mb-1 leading-tight text-sm md:text-base">${escapeHtml(block.nome)}</h4>
+          <div class="flex items-center gap-1 text-[11px] font-medium text-foreground/80 mb-1.5">
+            <svg xmlns="http://www.w3.org/2000/svg" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="text-primary shrink-0"><path d="M20 10c0 6-8 12-8 12s-8-6-8-12a8 8 0 0 1 16 0Z"/><circle cx="12" cy="10" r="3"/></svg>
+            <span>${escapeHtml(block.cidade || 'Brasil')}${block.estado ? ` - ${escapeHtml(block.estado)}` : ''}</span>
           </div>
-        `;
-        
-        marker.bindPopup(popupContent);
-        markers[block.id] = marker;
-        markersList.push(marker);
-        addedCount++;
+          ${block.descricao ? `<p class="text-xs text-muted-foreground mb-2.5 line-clamp-2 leading-relaxed">${escapeHtml(block.descricao)}</p>` : ''}
+          ${block.formacao ? `<p class="text-[11px] text-muted-foreground mb-2.5"><strong>Formação:</strong> ${escapeHtml(block.formacao)}</p>` : ''}
+          <a href="bloco.html?id=${encodeURIComponent(block.id)}" class="w-full py-2 bg-primary/10 hover:bg-primary text-primary hover:text-white font-semibold text-xs rounded-lg transition-all text-center flex items-center justify-center gap-1.5 shadow-sm">
+            <span>Ver Perfil Completo</span>
+            <svg xmlns="http://www.w3.org/2000/svg" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14"/><path d="m12 5 7 7-7 7"/></svg>
+          </a>
+          ${renderBotaoStreetView(lat, lng)}
+        </div>
+      `;
+    }
 
-        // Sync selection state if marker clicked
-        marker.on('click', () => {
-          highlightCard(block.id);
+    function buildEventPopupHtml(ev, block) {
+      const lat = parseFloat(block.localLat);
+      const lng = parseFloat(block.localLng);
+      const dateStr = ev.data ? new Date(ev.data).toLocaleDateString('pt-BR') : '';
+      return `
+        <div class="p-1">
+          <span class="text-[11px] font-semibold text-amber-600 dark:text-amber-400 uppercase tracking-wider mb-1 block">Evento • ${escapeHtml(ev.tipo || 'Agenda')}</span>
+          <h4 class="font-bold text-foreground mb-1 leading-tight text-sm md:text-base">${escapeHtml(ev.nome)}</h4>
+          <p class="text-[11px] font-semibold text-primary mb-1">${escapeHtml(block.nome)}</p>
+          <div class="text-[11px] text-muted-foreground space-y-0.5 mb-2.5">
+            ${dateStr ? `<p><strong>Data:</strong> ${escapeHtml(dateStr)}${ev.horario ? ` • ${escapeHtml(ev.horario)}` : ''}</p>` : ''}
+            ${ev.local ? `<p><strong>Local:</strong> ${escapeHtml(ev.local)}</p>` : ''}
+          </div>
+          <a href="agenda.html" class="w-full py-2 bg-amber-500/10 hover:bg-amber-500 text-amber-700 hover:text-white dark:text-amber-400 font-semibold text-xs rounded-lg transition-all text-center flex items-center justify-center gap-1.5 shadow-sm">
+            <span>Ver na Agenda</span>
+            <svg xmlns="http://www.w3.org/2000/svg" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14"/><path d="m12 5 7 7-7 7"/></svg>
+          </a>
+          ${renderBotaoStreetView(lat, lng)}
+        </div>
+      `;
+    }
+
+    // Render MapLibre GeoJSON Markers
+    function renderMarkers(ajustarCamera = true) {
+      const stateFilter = document.getElementById('state-filter').value;
+      const infoEl = document.getElementById('state-map-info');
+      if (infoEl) {
+        if (stateFilter === 'all') {
+          infoEl.textContent = 'Mostrando blocos e eventos de todos os estados do Brasil';
+        } else {
+          const stateName = ESTADOS_NOMES[stateFilter] || stateFilter;
+          infoEl.textContent = `Mostrando blocos e eventos em ${stateName} (${stateFilter})`;
+        }
+      }
+
+      const filteredBlocks = getFilteredBlocks();
+      const filteredEvents = getFilteredEvents(filteredBlocks);
+      const blocksWithCoords = filteredBlocks.filter(b => !isNaN(parseFloat(b.localLat)) && !isNaN(parseFloat(b.localLng)));
+
+      // Atualiza contadores nos badges dos botões
+      const badgeBlocos = document.getElementById('badgeCountBlocos');
+      const badgeEventos = document.getElementById('badgeCountEventos');
+      if (badgeBlocos) badgeBlocos.textContent = blocksWithCoords.length;
+      if (badgeEventos) badgeEventos.textContent = filteredEvents.length;
+
+      if (!mapReady) return;
+
+      const blockById = new Map(blocksData.map(b => [b.id, b]));
+      const locationGroups = {};
+      let visibleItemsCount = 0;
+
+      if (filterShowBlocos) {
+        blocksWithCoords.forEach(block => {
+          const numLat = parseFloat(block.localLat);
+          const numLng = parseFloat(block.localLng);
+          const key = `${numLat.toFixed(5)},${numLng.toFixed(5)}`;
+          if (!locationGroups[key]) {
+            locationGroups[key] = {
+              lat: numLat,
+              lng: numLng,
+              items: [],
+              isTarget: false,
+              iconType: 'bloco',
+              primaryBlockId: block.id
+            };
+          }
+          const isTarget = activeSelectedId === block.id;
+          if (isTarget) {
+            locationGroups[key].isTarget = true;
+            locationGroups[key].primaryBlockId = block.id;
+            locationGroups[key].items.unshift(buildBlockPopupHtml(block));
+          } else {
+            locationGroups[key].items.push(buildBlockPopupHtml(block));
+          }
+          visibleItemsCount++;
         });
-      });
+      }
 
-      // Update counters
-      document.getElementById('map-count').innerText = `${addedCount}/${blocksData.length} blocos no mapa`;
+      if (filterShowEventos) {
+        filteredEvents.forEach(ev => {
+          const block = blockById.get(ev.blocoId);
+          if (!block) return;
+          const numLat = parseFloat(block.localLat);
+          const numLng = parseFloat(block.localLng);
+          // Pequeno deslocamento caso haja blocos na mesma coordenada e ambos estejam ligados, mantendo eventos clicáveis
+          const offsetLat = filterShowBlocos ? numLat + 0.00035 : numLat;
+          const offsetLng = filterShowBlocos ? numLng + 0.00035 : numLng;
+          const key = `ev:${offsetLat.toFixed(5)},${offsetLng.toFixed(5)}`;
+          if (!locationGroups[key]) {
+            locationGroups[key] = {
+              lat: offsetLat,
+              lng: offsetLng,
+              items: [],
+              isTarget: false,
+              iconType: 'evento',
+              primaryBlockId: ''
+            };
+          }
+          locationGroups[key].items.push(buildEventPopupHtml(ev, block));
+          visibleItemsCount++;
+        });
+      }
 
-      // Fit map bounds to show all markers
-      if (markersList.length > 0) {
-        const group = new L.FeatureGroup(markersList);
-        map.fitBounds(group.getBounds().pad(0.1));
-      } else {
-        map.setView([-14.235, -51.9253], 4);
+      const features = Object.values(locationGroups).map(grp => ({
+        type: 'Feature',
+        geometry: {
+          type: 'Point',
+          coordinates: [grp.lng, grp.lat]
+        },
+        properties: {
+          iconType: grp.iconType,
+          isTarget: grp.isTarget,
+          primaryBlockId: grp.primaryBlockId,
+          itemCount: grp.items.length,
+          htmlContent: grp.items.join('<hr class="my-3 border-border/50">')
+        }
+      }));
+
+      const src = map.getSource('pontos-carnaval');
+      if (src) {
+        src.setData({ type: 'FeatureCollection', features });
+      }
+
+      const countEl = document.getElementById('map-count');
+      if (countEl) {
+        countEl.innerText = `${visibleItemsCount} ponto${visibleItemsCount === 1 ? '' : 's'} no mapa`;
+      }
+
+      // Contorno do estado (IBGE)
+      destacarContornoEstado(stateFilter);
+
+      // Ajuste suave de câmera
+      if (ajustarCamera) {
+        if (features.length > 1) {
+          const bounds = new maplibregl.LngLatBounds();
+          features.forEach(f => bounds.extend(f.geometry.coordinates));
+          map.fitBounds(bounds, { padding: 55, maxZoom: 12.5, duration: 850 });
+        } else if (features.length === 1) {
+          map.flyTo({ center: features[0].geometry.coordinates, zoom: 12, duration: 850 });
+        } else {
+          const isMobile = window.innerWidth < 768;
+          map.flyTo({ center: [-51.9253, -14.235], zoom: isMobile ? 3.2 : 3.8, duration: 800 });
+        }
       }
     }
 
@@ -331,7 +1090,6 @@
       const selectedCard = document.getElementById(`card-${blockId}`);
       if (selectedCard) {
         selectedCard.classList.add('ring-2', 'ring-primary', 'shadow-glow');
-        selectedCard.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
       }
     }
 
@@ -339,32 +1097,52 @@
     function selectOnMap(blockId) {
       activeSelectedId = blockId;
       highlightCard(blockId);
-      
-      const marker = markers[blockId];
-      if (marker && map) {
-        // Highlight selection on map
-        Object.entries(markers).forEach(([id, m]) => {
-          if (id === blockId) {
-            m.setIcon(L.icon({
-              iconUrl: 'assets/images/map-pin-block.png',
-              iconSize: [40, 40],
-              iconAnchor: [20, 40],
-              popupAnchor: [0, -40],
-              className: 'selected-marker animate-bounce'
-            }));
-            m.openPopup();
-            map.setView(m.getLatLng(), 12);
-          } else {
-            m.setIcon(L.icon({
-              iconUrl: 'assets/images/map-pin-block.png',
-              iconSize: [32, 32],
-              iconAnchor: [16, 32],
-              popupAnchor: [0, -32]
-            }));
-          }
-        });
+
+      // Garantir que blocos estejam visíveis no mapa
+      if (!filterShowBlocos) {
+        toggleTipoEntidade('bloco');
+      } else {
+        renderMarkers(false);
       }
+
+      const block = blocksData.find(b => b.id === blockId);
+      if (block && mapReady && !isNaN(parseFloat(block.localLat)) && !isNaN(parseFloat(block.localLng))) {
+        const coords = [parseFloat(block.localLng), parseFloat(block.localLat)];
+        map.flyTo({ center: coords, zoom: 13.5, duration: 900, padding: { top: 220, bottom: 20, left: 20, right: 20 } });
+
+        if (activePopup) activePopup.remove();
+        activePopup = new maplibregl.Popup({ offset: 14, maxWidth: '295px', anchor: 'bottom' })
+          .setLngLat(coords)
+          .setHTML(`<div class="max-h-[300px] overflow-y-auto pr-1">${buildBlockPopupHtml(block)}</div>`)
+          .addTo(map);
+      } else {
+        showToast('Este bloco ainda não possui coordenadas cadastradas no mapa.');
+      }
+
       scrollToSection('map-section');
+    }
+
+    // Helper para formatar redesSociais (suporta string ou objeto)
+    function formatSocialLinks(redes) {
+      if (!redes) return '';
+      if (typeof redes === 'string') {
+        const trimmed = redes.trim();
+        if (!trimmed) return '';
+        const igMatch = trimmed.match(/@([a-zA-Z0-9._]+)/);
+        if (igMatch) {
+          return `<a href="https://instagram.com/${encodeURIComponent(igMatch[1])}" target="_blank" rel="noopener noreferrer" class="text-xs text-primary font-semibold hover:underline block truncate">${escapeHtml(trimmed)}</a>`;
+        }
+        return `<span class="text-xs text-muted-foreground block truncate">${escapeHtml(trimmed)}</span>`;
+      }
+      let html = '';
+      if (redes.instagram) {
+        const handle = redes.instagram.replace('@', '').trim();
+        html += `<a href="https://instagram.com/${encodeURIComponent(handle)}" target="_blank" rel="noopener noreferrer" class="text-xs text-primary font-semibold hover:underline block truncate">${escapeHtml(redes.instagram)}</a>`;
+      }
+      if (redes.facebook) {
+        html += `<span class="text-xs text-muted-foreground block truncate">${escapeHtml(redes.facebook)}</span>`;
+      }
+      return html;
     }
 
     // Render Blocks Cards
@@ -375,17 +1153,7 @@
       
       grid.innerHTML = '';
 
-      const searchTerm = document.getElementById('search-input').value.toLowerCase();
-      const stateFilter = document.getElementById('state-filter').value;
-
-      // Filter
-      const filtered = blocksData.filter(block => {
-        const matchesSearch = (block.nome || '').toLowerCase().includes(searchTerm) ||
-                             (block.cidade || '').toLowerCase().includes(searchTerm) ||
-                             (block.vertenteFeminista || '').toLowerCase().includes(searchTerm);
-        const matchesState = stateFilter === 'all' || block.estado === stateFilter;
-        return matchesSearch && matchesState;
-      });
+      const filtered = getFilteredBlocks();
 
       // Sort: blocks with images first
       filtered.sort((a, b) => {
@@ -412,42 +1180,29 @@
           card.className += ' ring-2 ring-primary shadow-glow';
         }
 
-        // Handle image or fallback
         const imageSrc = block.foto || 'assets/images/placeholder.svg';
-
-        // Redes Sociais parsing
-        let socialLinksHtml = '';
-        if (block.redesSociais) {
-          const redes = block.redesSociais;
-          if (redes.instagram) {
-            const handle = redes.instagram.replace('@', '');
-            socialLinksHtml += `<a href="https://instagram.com/${handle}" target="_blank" class="text-xs text-primary font-semibold hover:underline block truncate"> ${redes.instagram}</a>`;
-          }
-          if (redes.facebook) {
-            socialLinksHtml += `<span class="text-xs text-muted-foreground block truncate"> ${redes.facebook}</span>`;
-          }
-        }
+        const socialLinksHtml = formatSocialLinks(block.redesSociais);
 
         card.innerHTML = `
           <!-- Image -->
           <div class="relative overflow-hidden rounded-t-xl h-44 sm:h-48">
             <img 
-              src="${imageSrc}" 
-              alt="${block.nome}"
+              src="${escapeHtml(imageSrc)}" 
+              alt="${escapeHtml(block.nome)}"
               class="w-full h-full object-cover group-hover:scale-105 transition-all duration-300"
               onerror="this.src='assets/images/placeholder.svg'"
             />
             <div class="absolute inset-0 bg-gradient-to-t from-black/40 to-transparent"></div>
             <span class="absolute top-3 right-3 bg-white/90 dark:bg-black/80 text-primary font-bold text-xs py-1 px-2.5 rounded-lg border border-border/30 shadow">
-              ${block.estado || 'BR'}
+              ${escapeHtml(block.estado || 'BR')}
             </span>
           </div>
           
           <!-- Content Header -->
           <div class="p-5 pb-3">
-            <h3 class="gradient-text font-bold text-xl line-clamp-2 tracking-tight group-hover:text-primary transition-all duration-300">${block.nome}</h3>
+            <h3 class="gradient-text font-bold text-xl line-clamp-2 tracking-tight group-hover:text-primary transition-all duration-300">${escapeHtml(block.nome)}</h3>
             <p class="text-sm text-muted-foreground mt-2 line-clamp-2 leading-relaxed">
-              ${block.descricao || 'Sem descrição cadastrada.'}
+              ${escapeHtml(block.descricao || 'Sem descrição cadastrada.')}
             </p>
           </div>
           
@@ -456,22 +1211,22 @@
             <div class="space-y-3">
               <div class="grid grid-cols-2 gap-2 text-xs text-muted-foreground">
                 <div class="flex items-center gap-1.5 min-w-0">
-                  <span></span>
-                  <span class="truncate font-medium">${block.cidade || 'Não informada'}</span>
+                  <svg xmlns="http://www.w3.org/2000/svg" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="text-primary shrink-0"><path d="M20 10c0 6-8 12-8 12s-8-6-8-12a8 8 0 0 1 16 0Z"/><circle cx="12" cy="10" r="3"/></svg>
+                  <span class="truncate font-medium">${escapeHtml(block.cidade || 'Não informada')}</span>
                 </div>
                 <div class="flex items-center gap-1.5 min-w-0">
-                  <span></span>
-                  <span class="truncate font-medium">${block.formacao || 'Mista'}</span>
+                  <svg xmlns="http://www.w3.org/2000/svg" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="text-primary shrink-0"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>
+                  <span class="truncate font-medium">${escapeHtml(block.formacao || 'Mista')}</span>
                 </div>
               </div>
               
               <div class="space-y-1">
                 <span class="inline-block text-[11px] font-semibold bg-primary/10 text-primary py-0.5 px-2 rounded border border-primary/15 max-w-full truncate">
-                  ${block.vertenteFeminista || 'Feminismo Interseccional'}
+                  ${escapeHtml(block.vertenteFeminista || 'Feminismo Interseccional')}
                 </span>
                 ${block.cache ? `
                   <div class="inline-block text-[11px] font-bold bg-amber-500/10 text-amber-600 dark:text-amber-400 py-0.5 px-2 rounded border border-amber-500/20">
-                     Cachê: ${block.cache}
+                    Cachê: ${escapeHtml(block.cache)}
                   </div>
                 ` : ''}
               </div>
@@ -485,25 +1240,26 @@
             <div class="mt-5 space-y-2.5">
               <div class="flex gap-2">
                 <a 
-                  href="bloco.html?id=${block.id}" 
+                  href="bloco.html?id=${encodeURIComponent(block.id)}" 
                   class="flex-1 bg-primary hover:bg-primary/90 text-white text-center text-sm font-semibold py-2 px-4 rounded-lg shadow-sm transition-all duration-300 hover:shadow-md"
                 >
                   Ver Perfil
                 </a>
                 <button 
-                  onclick="selectOnMap('${block.id}')"
-                  class="px-3 border border-input hover:bg-muted text-foreground py-2 rounded-lg transition-smooth"
+                  onclick="selectOnMap('${escapeHtml(block.id)}')"
+                  class="px-3 border border-input hover:bg-muted hover:border-primary text-primary py-2 rounded-lg transition-smooth inline-flex items-center justify-center cursor-pointer"
                   title="Ver no mapa"
+                  aria-label="Ver ${escapeHtml(block.nome)} no mapa"
                 >
-                  
+                  <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 10c0 6-8 12-8 12s-8-6-8-12a8 8 0 0 1 16 0Z"/><circle cx="12" cy="10" r="3"/></svg>
                 </button>
               </div>
               
               <a 
-                href="mailto:${block.contato}" 
+                href="mailto:${encodeURIComponent(block.contato || '')}" 
                 class="w-full flex items-center gap-2 border-t border-border/40 pt-2 text-[11px] text-muted-foreground hover:text-primary transition-smooth"
               >
-                 <span class="truncate">${block.contato || 'Sem email cadastrado'}</span>
+                <span class="truncate">${escapeHtml(block.contato || 'Sem email cadastrado')}</span>
               </a>
             </div>
           </div>
@@ -522,39 +1278,44 @@
       states.forEach(state => {
         const opt = document.createElement('option');
         opt.value = state;
-        opt.innerText = state;
+        opt.innerText = ESTADOS_NOMES[state] ? `${ESTADOS_NOMES[state]} (${state})` : state;
         select.appendChild(opt);
       });
-      select.value = currentValue;
+      select.value = currentValue || 'all';
     }
 
     // Bind event listeners for real-time search/filter
-    document.getElementById('search-input').addEventListener('input', () => {
-      renderMarkers();
+    document.getElementById('search-input').addEventListener('input', (e) => {
+      const hasValue = e.target.value.trim().length > 0;
+      document.getElementById('btn-clear-search')?.classList.toggle('hidden', !hasValue);
+      renderMarkers(false);
       renderBlocks();
     });
 
     document.getElementById('state-filter').addEventListener('change', () => {
-      renderMarkers();
+      activeSelectedId = null;
+      if (activePopup) activePopup.remove();
+      renderMarkers(true);
       renderBlocks();
     });
 
     // Page Load Initialization
-    window.addEventListener('load', async () => {
-      // Small delay to ensure db.js loaded and filled localStorage
-      setTimeout(async () => {
+    window.addEventListener('load', () => {
+      setTimeout(() => {
         blocksData = getBlocks();
+        eventsData = getEvents();
         populateStateFilter();
         initMap();
         renderBlocks();
-      }, 300);
+      }, 200);
     });
 
     window.addEventListener('dbSyncComplete', () => {
       blocksData = getBlocks();
+      eventsData = getEvents();
       populateStateFilter();
       renderBlocks();
-      renderMarkers();
+      renderMarkers(false);
     });
   </script>
 </body>

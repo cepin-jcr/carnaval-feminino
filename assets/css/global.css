@@ -299,3 +299,93 @@ button, a {
   to { opacity: 1; transform: translateY(0); }
 }
 
+/* MapLibre GL JS Overrides (Estilo Mapeamento Cultural + Paleta Carnaval Feminino) */
+.maplibregl-map {
+  font-family: 'Outfit', 'Inter', sans-serif !important;
+}
+
+.maplibregl-ctrl-group {
+  background: hsl(var(--card) / 0.94) !important;
+  backdrop-filter: blur(8px);
+  border: 1px solid hsl(var(--border)) !important;
+  box-shadow: var(--shadow-soft) !important;
+  border-radius: 10px !important;
+  overflow: hidden;
+}
+
+.maplibregl-ctrl-group button {
+  background-color: transparent !important;
+}
+
+.maplibregl-ctrl-group button:hover {
+  background-color: hsl(var(--muted) / 0.6) !important;
+}
+
+.maplibregl-ctrl-group button + button {
+  border-top: 1px solid hsl(var(--border)) !important;
+}
+
+.dark .maplibregl-ctrl-group button .maplibregl-ctrl-icon {
+  filter: invert(0.92);
+}
+
+.maplibregl-popup {
+  z-index: 25;
+}
+
+.maplibregl-popup-content {
+  background: hsl(var(--card)) !important;
+  color: hsl(var(--card-foreground)) !important;
+  border-radius: var(--radius) !important;
+  box-shadow: var(--shadow-carnival) !important;
+  border: 1px solid hsl(var(--border));
+  padding: 14px !important;
+  font-family: 'Inter', 'Outfit', sans-serif;
+}
+
+.maplibregl-popup-close-button {
+  font-size: 18px;
+  line-height: 1;
+  padding: 6px 9px;
+  color: hsl(var(--muted-foreground));
+  border-radius: 0 var(--radius) 0 8px;
+}
+
+.maplibregl-popup-close-button:hover {
+  background: hsl(var(--muted) / 0.5);
+  color: hsl(var(--foreground));
+}
+
+.maplibregl-popup-anchor-bottom .maplibregl-popup-tip {
+  border-top-color: hsl(var(--card)) !important;
+}
+
+.maplibregl-popup-anchor-top .maplibregl-popup-tip {
+  border-bottom-color: hsl(var(--card)) !important;
+}
+
+.maplibregl-popup-anchor-left .maplibregl-popup-tip {
+  border-right-color: hsl(var(--card)) !important;
+}
+
+.maplibregl-popup-anchor-right .maplibregl-popup-tip {
+  border-left-color: hsl(var(--card)) !important;
+}
+
+.maplibregl-ctrl-attrib {
+  font-size: 10px !important;
+  background: hsl(var(--card) / 0.82) !important;
+  color: hsl(var(--muted-foreground)) !important;
+  backdrop-filter: blur(6px);
+  border-radius: 8px !important;
+}
+
+.maplibregl-ctrl-attrib a {
+  color: hsl(var(--primary)) !important;
+}
+
+.dark .maplibregl-ctrl-attrib-button {
+  filter: invert(0.9);
+}
+
+
